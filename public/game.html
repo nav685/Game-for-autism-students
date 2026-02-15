@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Social Mirror AI | Professional Unified Build</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser-arcade-physics.min.js"></script>
+    
+    <style>
+        :root {
+            --theme: #ccff00;
+            --glass: rgba(10, 20, 30, 0.94);
+            --red-mild: rgba(255, 26, 26, 0.15);
+            --red-border: rgba(255, 26, 26, 0.5);
+            --voice: #00d4ff;
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #020617; transition: background 0.4s ease;
+        }
+
+        #mild-error-overlay {
+            position: fixed; inset: 0; pointer-events: none;
+            background: radial-gradient(circle, transparent 50%, var(--red-mild) 100%);
+            opacity: 0; transition: opacity 0.3s ease; z-index: 5;
+        }
+
+        body.neural-error #mild-error-overlay { opacity: 1; }
+
+        #webcam {
+            position: fixed; top: 20px; left: 50%;
+            transform: translateX(-50%) scaleX(-1);
+            width: 260px; height: 195px;
+            border: 3px solid var(--theme);
+            border-radius: 24px; z-index: 100;
+            box-shadow: 0 0 40px rgba(204, 255, 0, 0.2);
+            background: #000; object-fit: cover;
+        }
+
+        #main-layout {
+            position: absolute; inset: 0; z-index: 10;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 60px; pointer-events: none;
+        }
+
+        .panel {
+            width: 420px; height: 740px;
+            background: var(--glass);
+            backdrop-filter: blur(30px);
+            border: 1px solid rgba(204, 255, 0, 0.3);
+            border-radius: 40px; padding: 35px;
+            pointer-events: auto; display: flex; flex-direction: column;
+            box-sizing: border-box;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .panel.shake-error {
+            animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+            border-color: var(--red-border) !important;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        #settings-btn {
+            position: fixed; top: 30px; right: 30px;
+            background: var(--glass); border: 1px solid var(--theme);
+            color: var(--theme); padding: 15px; border-radius: 50%;
+            cursor: pointer; z-index: 101; font-size: 20px; pointer-events: auto;
+            transition: transform 0.3s ease;
+        }
+        #settings-btn:hover { transform: rotate(90deg); }
+
+        #options-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px;
+        }
+
+        .emo-btn {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(204, 255, 0, 0.4);
+            color: var(--theme); padding: 18px; border-radius: 18px;
+            font-weight: 800; cursor: pointer; text-align: center; font-size: 0.95rem;
+            text-transform: uppercase; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        
+        .emo-btn.correct-pop {
+            background: var(--theme);
+            color: #000;
+            transform: scale(1.15);
+            box-shadow: 0 0 30px var(--theme);
+            z-index: 10;
+        }
+
+        .header-tag {
+            color: var(--theme); font-size: 0.7rem; letter-spacing: 5px;
+            font-weight: 900; text-transform: uppercase; margin-bottom: 20px; text-align: center;
+            opacity: 0.8;
+        }
+
+        #scenario-text {
+            color: #ffffff; font-size: 1.15rem; line-height: 1.6;
+            background: rgba(0,0,0,0.4); padding: 25px; border-radius: 25px;
+            min-height: 120px; border: 1px solid rgba(255,255,255,0.1);
+            display: flex; align-items: center; justify-content: center; text-align: center;
+        }
+
+        .sync-val {
+            font-size: 7rem; font-weight: 950; color: white;
+            text-shadow: 0 0 30px var(--theme); text-align: center;
+        }
+
+        #timer-container {
+            width: 100%; height: 6px; background: rgba(255,255,255,0.1);
+            border-radius: 10px; margin: 20px 0; overflow: hidden;
+            display: none;
+        }
+        #timer-bar {
+            height: 100%; width: 100%; background: var(--theme);
+            box-shadow: 0 0 10px var(--theme); transition: width 0.1s linear;
+        }
+
+        #start-overlay {
+            position: fixed; inset: 0; z-index: 2000;
+            background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; color: white; text-align: center;
+        }
+
+        #settings-modal {
+            position: fixed; inset: 0; z-index: 3000;
+            background: rgba(0,0,0,0.9); display: none;
+            align-items: center; justify-content: center; backdrop-filter: blur(10px);
+        }
+
+        .modal-content {
+            background: #0f172a; border: 2px solid var(--theme);
+            padding: 40px; border-radius: 35px; width: 440px; color: white;
+        }
+
+        .setting-item { display: flex; justify-content: space-between; align-items: center; margin: 15px 0; font-weight: 600; font-size: 0.9rem;}
+        input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--theme); cursor: pointer; }
+        input[type="range"] { accent-color: var(--theme); cursor: pointer; }
+        
+        #ai-status-container {
+            margin-top: auto; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 15px;
+            border-left: 3px solid var(--theme);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="mild-error-overlay"></div>
+
+    <video id="webcam" autoplay playsinline muted></video>
+    
+    <div id="start-overlay" onclick="initProject()">
+        <div>
+            <h1 style="color: var(--theme); letter-spacing: 12px; font-size: 4rem; margin: 0; font-weight: 900;">SOCIAL MIRROR</h1>
+            <p id="loading-msg" style="opacity: 0.6; font-weight: 300; letter-spacing: 2px;">NEURAL INTERFACE STANDBY</p>
+            <div style="font-size: 1.1rem; color: var(--theme); font-weight: 900; margin-top: 40px; letter-spacing: 4px; border: 1px solid var(--theme); padding: 15px 30px; display: inline-block; border-radius: 50px;"><i>CLICK ANYWHERE TO START</i></div>
+        </div>
+    </div>
+
+    <button id="settings-btn" onclick="toggleSettings()">⚙️</button>
+
+    <div id="settings-modal">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <h2 style="color:var(--theme); margin-top:0; letter-spacing: 2px;">SYSTEM CONFIG</h2>
+            <hr style="border:0; height:1px; background:var(--theme); opacity:0.2; margin: 20px 0;">
+            
+            <div class="setting-item">Face Tracking <input type="checkbox" id="face-mode-toggle" checked></div>
+            <div class="setting-item">Voice Analysis <input type="checkbox" id="voice-mode-toggle" checked></div>
+            <div class="setting-item">Mission Voice (Speech) <input type="checkbox" id="tts-mode-toggle" checked></div>
+            <div class="setting-item">Enable Mission Timer <input type="checkbox" id="timer-active-toggle" onchange="toggleTimerVisibility()"></div>
+            
+            <div class="setting-item" style="flex-direction: column; align-items: flex-start; gap: 5px;">
+                <div style="width:100%; display:flex; justify-content:space-between;">
+                    Neural Capture Window <span id="timer-val" style="color:var(--theme)">2 Frames</span>
+                </div>
+                <input type="range" id="capture-timer" min="1" max="10" step="1" value="2" style="width: 100%;">
+            </div>
+
+            <div class="setting-item" style="flex-direction: column; align-items: flex-start; gap: 5px;">
+                <div style="width:100%; display:flex; justify-content:space-between;">
+                    Timer Difficulty <span id="speed-val" style="color:var(--theme)">8s</span>
+                </div>
+                <input type="range" id="mission-timer-setting" min="3" max="20" step="1" value="8" style="width: 100%;">
+            </div>
+
+            <div class="setting-item">Master Volume <input type="range" id="volume-slider" min="0" max="1" step="0.1" value="0.7" style="width: 120px;"></div>
+            
+            <button onclick="toggleSettings()" style="width:100%; padding:18px; background:var(--theme); border:none; font-weight:900; border-radius:15px; cursor:pointer; margin-top:20px; letter-spacing: 2px;">SYNC & RESUME</button>
+        </div>
+    </div>
+
+    <div id="main-layout">
+        <div class="panel" id="mission-panel">
+            <div class="header-tag">Target Sentiment</div>
+            <div id="scenario-text">Awaiting Neural Link...</div>
+            
+            <div id="timer-container"><div id="timer-bar"></div></div>
+
+            <div id="options-grid">
+                <div class="emo-btn" id="btn-happy" onclick="handleInput('happy', 'button')">Happy</div>
+                <div class="emo-btn" id="btn-sad" onclick="handleInput('sad', 'button')">Sad</div>
+                <div class="emo-btn" id="btn-surprised" onclick="handleInput('surprised', 'button')">Surprise</div>
+                <div class="emo-btn" id="btn-angry" onclick="handleInput('angry', 'button')">Angry</div>
+                <div class="emo-btn" id="btn-fearful" onclick="handleInput('fearful', 'button')">Fear</div>
+                <div class="emo-btn" id="btn-disgusted" onclick="handleInput('disgusted', 'button')">Disgust</div>
+                <div class="emo-btn" id="btn-neutral" onclick="handleInput('neutral', 'button')">Neutral</div>
+            </div>
+            
+            <div id="ai-status-container" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                <div id="ai-status" style="color:var(--theme); font-size:0.65rem; font-weight:900; letter-spacing:2px; flex-grow: 1; text-align: left;">AI: CALIBRATED</div>
+                
+                <button onclick="rebootVoice()" style="background: transparent; border: 1px solid var(--theme); color: var(--theme); border-radius: 8px; cursor: pointer; padding: 4px 8px; font-size: 0.7rem; font-weight: 900; transition: all 0.2s ease; display: flex; align-items: center; gap: 5px;">
+                    <span style="font-size: 1rem;">⟳</span> REBOOT
+                </button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="header-tag">Neural Streak</div>
+            <div class="sync-val" id="streak-val">00</div>
+            
+            <div style="margin-top: auto; border-top: 1px solid rgba(204, 255, 0, 0.2); width:100%; padding-top:25px; text-align:center;">
+                <div class="header-tag" style="margin-bottom:10px; font-size: 0.65rem;"><i>DEVELOPED BY</i></div>
+                <div style="color:var(--theme); font-weight:800; font-size: 0.8rem; letter-spacing: 1px;">NAVEEN | KISHORE | GODHANDARAMAN</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-container"></div>
+
+    <script>
+        const SCENARIOS = [
+            { text: "Your best friend surprised you with a present!", correct: "happy" },
+            { text: "You lost your favorite pencil at school today.", correct: "sad" },
+            { text: "A sudden lightning bolt flashed right outside!", correct: "surprised" },
+            { text: "Someone stepped on your new shoes on purpose.", correct: "angry" },
+            { text: "You have to walk through a dark, quiet forest alone.", correct: "fearful" },
+            { text: "You found a slimy green worm in your apple juice.", correct: "disgusted" },
+            { text: "You are calmly watching the clouds float by.", correct: "neutral" },
+            { text: "You just won a gold medal in the marathon!", correct: "happy" },
+            { text: "Your ice cream scoop fell onto the hot pavement.", correct: "sad" },
+            { text: "The magician pulled a real elephant out of a tiny hat!", correct: "surprised" },
+            { text: "The internet cut out right as you were winning your game.", correct: "angry" },
+            { text: "You hear a strange scratching sound under your bed.", correct: "fearful" },
+            { text: "You accidentally took a big sip of spoiled milk.", correct: "disgusted" },
+            { text: "You just realized you have a surprise day off tomorrow!", correct: "happy" }
+        ];
+
+        let engine, currentScenario, recognition, audioCtx;
+        let streak = 0;
+        let isTransitioning = false;
+        let detectionConfidenceBuffer = [];
+        let missionTimeLeft = 100;
+        let missionTimerInterval;
+
+        document.getElementById('capture-timer').oninput = e => document.getElementById('timer-val').innerText = `${e.target.value} Frames`;
+        document.getElementById('mission-timer-setting').oninput = e => document.getElementById('speed-val').innerText = `${e.target.value}s`;
+
+        function toggleTimerVisibility() {
+            const active = document.getElementById('timer-active-toggle').checked;
+            document.getElementById('timer-container').style.display = active ? 'block' : 'none';
+            if(!active) clearInterval(missionTimerInterval);
+            else if(!isTransitioning) engine.resetMissionTimer();
+        }
+
+        function speakObjective(text) {
+            if(!document.getElementById('tts-mode-toggle').checked) return;
+            window.speechSynthesis.cancel();
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.volume = document.getElementById('volume-slider').value;
+            msg.rate = 1;
+            window.speechSynthesis.speak(msg);
+        }
+
+        class MirrorEngine extends Phaser.Scene {
+            constructor() { super('MirrorEngine'); }
+            preload() {
+                let g = this.make.graphics({x:0,y:0,add:false}).fillStyle(0xccff00).fillRect(0,0,10,10);
+                g.generateTexture('confetti', 10, 10);
+                g.generateTexture('p', 8, 8);
+            }
+            create() {
+                engine = this;
+                const { width, height } = this.scale;
+                this.hologram = this.add.container(width/2, height/2 + 80);
+                let head = this.add.graphics().lineStyle(10, 0xccff00).strokeCircle(0,0,150);
+                this.scan = this.add.graphics().fillStyle(0xccff00, 0.1).fillRect(-150, -5, 300, 10);
+                this.eyeL = this.add.circle(-55, -45, 25).setStrokeStyle(4, 0xccff00);
+                this.eyeR = this.add.circle(55, -45, 25).setStrokeStyle(4, 0xccff00);
+                this.mouth = this.add.graphics();
+                this.hologram.add([head, this.scan, this.eyeL, this.eyeR, this.mouth]);
+                this.tweens.add({ targets: this.scan, y: 140, duration: 2500, yoyo: true, repeat: -1 });
+                
+                this.confetti = this.add.particles(0, 0, 'confetti', { speed: { min: 200, max: 500 }, scale: { start: 1, end: 0 }, lifespan: 1200, gravityY: 300, emitting: false });
+                this.emit = this.add.particles(0,0,'p',{speed:400,lifespan:800,gravityY:200,emitting:false, scale: {start: 1, end: 0}});
+                this.nextRound();
+            }
+            drawMouth(emo) {
+                this.mouth.clear().lineStyle(12, 0xccff00);
+                if(emo === 'happy') this.mouth.beginPath().arc(0, 30, 70, 0.3, Math.PI - 0.3, false).strokePath();
+                else if(emo === 'sad') this.mouth.beginPath().arc(0, 90, 70, 0.3, Math.PI - 0.3, true).strokePath();
+                else this.mouth.lineBetween(-50, 80, 50, 80);
+            }
+            nextRound() {
+                isTransitioning = false;
+                detectionConfidenceBuffer = []; 
+                currentScenario = SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)];
+                document.getElementById('scenario-text').innerText = currentScenario.text;
+                document.getElementById('ai-status').innerText = "AI STATUS: SCANNING";
+                this.drawMouth('neutral');
+                speakObjective(currentScenario.text);
+                if(document.getElementById('timer-active-toggle').checked) this.resetMissionTimer();
+            }
+            resetMissionTimer() {
+                clearInterval(missionTimerInterval);
+                missionTimeLeft = 100;
+                const duration = parseInt(document.getElementById('mission-timer-setting').value) * 1000;
+                missionTimerInterval = setInterval(() => {
+                    if(isTransitioning) return;
+                    missionTimeLeft -= (50 / duration) * 100;
+                    document.getElementById('timer-bar').style.width = missionTimeLeft + "%";
+                    if(missionTimeLeft <= 0) this.triggerWrong(true);
+                }, 50);
+            }
+            win() {
+                if(isTransitioning) return;
+                isTransitioning = true;
+                streak++;
+                document.getElementById('streak-val').innerText = streak.toString().padStart(2, '0');
+                
+                const btnId = `btn-${currentScenario.correct}`;
+                const btn = document.getElementById(btnId);
+                if(btn) {
+                    btn.classList.add('correct-pop');
+                    setTimeout(() => btn.classList.remove('correct-pop'), 800);
+                }
+
+                this.confetti.explode(60, window.innerWidth/2, window.innerHeight/2);
+                this.emit.explode(30, this.hologram.x, this.hologram.y);
+                this.time.delayedCall(1200, () => this.nextRound());
+            }
+            triggerWrong(fromTimer = false) {
+                if(isTransitioning) return;
+                streak = 0;
+                document.getElementById('streak-val').innerText = "00";
+                document.body.classList.add('neural-error'); 
+                document.getElementById('mission-panel').classList.add('shake-error');
+                this.playBuzzer();
+                setTimeout(() => {
+                    document.body.classList.remove('neural-error');
+                    document.getElementById('mission-panel').classList.remove('shake-error');
+                    if(fromTimer) this.nextRound();
+                }, 600);
+            }
+            playBuzzer() {
+                if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const vol = document.getElementById('volume-slider').value;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime); 
+                gain.gain.setValueAtTime(vol * 0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            }
+        }
+
+        async function initProject() {
+            try {
+                document.getElementById('loading-msg').innerText = "LINKING NEURAL MODELS...";
+                const MODEL_URL = 'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights/';
+                await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL), faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL)]);
+                const video = document.getElementById('webcam');
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+                video.srcObject = stream;
+                document.getElementById('start-overlay').style.display = 'none';
+                new Phaser.Game({ type: Phaser.AUTO, parent: 'game-container', width: window.innerWidth, height: window.innerHeight, transparent: true, scene: MirrorEngine });
+                setupVoice();
+                setInterval(async () => {
+                    if(!document.getElementById('face-mode-toggle').checked || isTransitioning) return;
+                    const detect = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160 })).withFaceExpressions();
+                    if(detect) {
+                        const ex = detect.expressions;
+                        const best = Object.keys(ex).reduce((a, b) => ex[a] > ex[b] ? a : b);
+                        if(best === currentScenario.correct && ex[best] > 0.75) {
+                            detectionConfidenceBuffer.push(true);
+                            if(detectionConfidenceBuffer.length >= parseInt(document.getElementById('capture-timer').value)) engine.win();
+                        } else if (ex[best] > 0.85 && best !== currentScenario.correct && best !== 'neutral') {
+                            engine.triggerWrong();
+                            detectionConfidenceBuffer = [];
+                        } else { detectionConfidenceBuffer = []; }
+                    }
+                }, 150);
+            } catch(e) { console.error(e); }
+        }
+
+        function setupVoice() {
+            const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!Speech) return;
+            recognition = new Speech();
+            recognition.continuous = true;
+            recognition.interimResults = true; 
+            recognition.onresult = (event) => {
+                if(!document.getElementById('voice-mode-toggle').checked || isTransitioning) return;
+                let interimTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    const transcriptChunk = event.results[i][0].transcript.toLowerCase().trim();
+                    if (event.results[i].isFinal) handleInput(transcriptChunk, 'voice');
+                    else interimTranscript = transcriptChunk;
+                }
+                document.getElementById('ai-status').innerText = interimTranscript ? `ANALYZING: ${interimTranscript}` : "AI: MONITORING";
+            };
+            recognition.onend = () => { if(recognition) recognition.start(); };
+            recognition.start();
+        }
+
+        function handleInput(input, type) {
+            if(isTransitioning) return;
+            const emotionMap = {
+                'happy': ['happy', 'happiness', 'joy', 'glad', 'yay', 'wonderful'],
+                'sad': ['sad', 'crying', 'unhappy', 'sorrow', 'depressed'],
+                'surprised': ['surprised', 'surprise', 'shocked', 'whoa', 'wow'],
+                'angry': ['angry', 'mad', 'furious', 'annoyed'],
+                'fearful': ['fear', 'scared', 'fearful', 'afraid'],
+                'disgusted': ['disgust', 'gross', 'yuck', 'eww'],
+                'neutral': ['neutral', 'calm', 'normal', 'okay']
+            };
+            const targetKey = currentScenario.correct;
+            const isCorrect = emotionMap[targetKey].some(word => input.toLowerCase().includes(word));
+            const isOther = Object.keys(emotionMap).some(key => key !== targetKey && emotionMap[key].some(word => input.toLowerCase().includes(word)));
+
+            if (isCorrect) engine.win();
+            else if (isOther || (type === 'button' && input !== targetKey)) engine.triggerWrong();
+        }
+
+        function toggleSettings() {
+            const m = document.getElementById('settings-modal');
+            m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        // --- NEW REBOOT FUNCTION ---
+        function rebootVoice() {
+            const statusEl = document.getElementById('ai-status');
+            statusEl.innerText = "SYSTEM: REBOOTING VOICE...";
+            
+            try {
+                if (recognition) {
+                    recognition.onend = null; 
+                    recognition.stop();
+                    recognition = null;
+                }
+                
+                setTimeout(() => {
+                    setupVoice();
+                    statusEl.innerText = "SYSTEM: VOICE SYNCED";
+                    console.log("Neural Voice Interface Re-initialized.");
+                }, 500);
+                
+            } catch (e) {
+                statusEl.innerText = "SYSTEM: REBOOT FAILED";
+                console.error("Voice Reboot Error:", e);
+            }
+        }
+    </script>
+</body>
+</html>

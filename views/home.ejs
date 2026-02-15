@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GNK Games Portal</title>
+  <style>
+    :root {
+      --primary: #1abc9c;
+      --secondary: #3498db;
+      --dark: #0f172a;
+      --glass: rgba(255, 255, 255, 0.1);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(26, 188, 156, 0.15) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(52, 152, 219, 0.15) 0px, transparent 50%);
+      color: white;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Navigation Bar */
+    .navbar {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(10px);
+      padding: 15px 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: fixed;
+      top: 0;
+      z-index: 1000;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .navbar h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      background: linear-gradient(to right, #1abc9c, #3498db);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .nav-links a {
+      color: rgba(255,255,255,0.7);
+      text-decoration: none;
+      margin-left: 25px;
+      font-weight: 500;
+      transition: 0.3s;
+    }
+
+    .nav-links a:hover {
+      color: var(--primary);
+    }
+
+    /* Main Content */
+    .container {
+      max-width: 1200px;
+      margin: 100px auto 40px;
+      padding: 0 20px;
+    }
+
+    .welcome-text {
+      margin-bottom: 30px;
+      font-size: 1.2rem;
+      color: rgba(255,255,255,0.6);
+    }
+
+    .welcome-text span {
+      color: white;
+      font-weight: bold;
+      font-size: 1.5rem;
+      display: block;
+    }
+
+    /* 6-Box Grid Layout */
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr); /* 3 boxes across */
+      gap: 25px;
+    }
+
+    /* Responsive Grid for Tablets/Phones */
+    @media (max-width: 992px) { .game-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .game-grid { grid-template-columns: 1fr; } }
+
+    .game-card {
+      background: var(--glass);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 24px;
+      padding: 30px;
+      text-align: center;
+      text-decoration: none;
+      color: white;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .game-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: linear-gradient(45deg, transparent, rgba(255,255,255,0.05), transparent);
+      transform: translateX(-100%);
+      transition: 0.6s;
+    }
+
+    .game-card:hover {
+      transform: translateY(-10px);
+      background: rgba(255, 255, 255, 0.15);
+      border-color: var(--primary);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    }
+
+    .game-card:hover::before {
+      transform: translateX(100%);
+    }
+
+    .game-icon {
+      font-size: 50px;
+      margin-bottom: 15px;
+      display: block;
+    }
+
+    .game-card h2 {
+      font-size: 20px;
+      margin-bottom: 10px;
+    }
+
+    .game-card p {
+      font-size: 14px;
+      color: rgba(255,255,255,0.6);
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    .play-btn {
+      display: inline-block;
+      padding: 10px 20px;
+      background: var(--primary);
+      border-radius: 12px;
+      font-weight: bold;
+      font-size: 14px;
+      transition: 0.3s;
+    }
+
+    .game-card:hover .play-btn {
+      background: white;
+      color: var(--dark);
+    }
+
+    /* Dynamic Card Colors */
+    .card-1 { border-bottom: 4px solid #f72585; }
+    .card-2 { border-bottom: 4px solid #7209b7; }
+    .card-3 { border-bottom: 4px solid #4361ee; }
+    .card-4 { border-bottom: 4px solid #4cc9f0; }
+    .card-5 { border-bottom: 4px solid #f9c74f; }
+    .card-6 { border-bottom: 4px solid #90be6d; }
+
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <h1>GNK GAMES</h1>
+    <div class="nav-links">
+      <a href="/home">Home</a>
+      <a href="/logout" style="color: #ff4d4d;">Logout</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="welcome-text">
+      Welcome back,
+      <span><%= username %> 👋</span>
+    </div>
+
+    <div class="game-grid">
+      <a href="/memory-game" class="game-card card-1">
+        <div>
+          <span class="game-icon">🧠</span>
+          <h2>Memory Match</h2>
+          <p>Flip cards and find pairs. How fast are your eyes?</p>
+        </div>
+        <span class="play-btn">Play Now</span>
+      </a>
+
+      <a href="/story" class="game-card card-2">
+        <div>
+          <span class="game-icon">🔍</span>
+          <h2>Odd One Out</h2>
+          <p>Spot the tiny difference before the timer runs out!</p>
+        </div>
+        <span class="play-btn">Play Now</span>
+      </a>
+
+      <a href="/color" class="game-card card-3">
+        <div>
+          <span class="game-icon">🍎</span>
+          <h2>Color identification</h2>
+          <p>Identify item with different color</p>
+        </div>
+        <span class="play-btn">Play Now</span>
+      </a>
+
+      <a href="/game" class="game-card card-4">
+        <div>
+          <span class="game-icon">⚔️</span>
+          <h2>emotion Match</h2>
+          <p>Challenge your mind with the situation </p>
+        </div>
+        <span class="play-btn">Play Now</span>
+      </a>
+
+      <a href="#" class="game-card card-5">
+        <div>
+          <span class="game-icon">🧩</span>
+          <h2>color find </h2>
+          <p>find the color of the life.</p>
+        </div>
+        <span class="play-btn">Coming Soon</span>
+      </a>
+
+      <a href="#" class="game-card card-6">
+        <div>
+          <span class="game-icon">🏎️</span>
+          <h2>AR VR</h2>
+          <p>Enhance the learning.</p>
+        </div>
+        <span class="play-btn">Coming Soon</span>
+      </a>
+    </div>
+  </div>
+
+</body>
+</html>

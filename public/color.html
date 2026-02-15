@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Color Quest | Refined</title>
+  <style>
+    :root {
+      --primary: #6366f1;
+      --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+      --glass: rgba(255, 255, 255, 0.05);
+      --glass-border: rgba(255, 255, 255, 0.1);
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg-gradient);
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .game-card {
+      width: 90%;
+      max-width: 480px;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      padding: 30px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      text-align: center;
+      position: relative; /* Needed for positioning the home button */
+    }
+
+    /* Home Button Style */
+    .home-btn {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      width: 40px;
+      height: 40px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      color: white;
+      text-decoration: none;
+      transition: all 0.3s ease;
+      font-size: 1.2rem;
+    }
+
+    .home-btn:hover {
+      background: var(--primary);
+      border-color: var(--primary);
+      transform: scale(1.1);
+    }
+
+    /* Timer Toggle Switch */
+    .timer-control {
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      opacity: 0.8;
+      margin-top: 10px; /* Space for the home button */
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 20px;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #475569;
+      transition: .4s;
+      border-radius: 20px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 14px; width: 14px;
+      left: 3px; bottom: 3px;
+      background-color: white;
+      transition: .4s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider { background-color: var(--primary); }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    .stats-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.2);
+      padding: 10px;
+      border-radius: 12px;
+    }
+
+    .stat-value { font-size: 1.2rem; font-weight: 800; }
+
+    #grid {
+      display: grid;
+      gap: 8px;
+      aspect-ratio: 1/1;
+      margin-bottom: 20px;
+    }
+
+    .tile {
+      width: 100%; height: 100%;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+
+    .tile:active { transform: scale(0.9); }
+
+    .btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn:hover {
+      background: #4f46e5;
+    }
+
+    #timer-fill {
+      height: 6px;
+      background: #4ade80;
+      width: 100%;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      transition: width 0.1s linear;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <div class="game-card">
+    <a href="/home" class="home-btn" title="Back to Home">🏠</a>
+
+    <h1>Color Quest</h1>
+
+    <div class="timer-control">
+      <span>Timer Mode</span>
+      <label class="switch">
+        <input type="checkbox" id="timerToggle" checked onchange="toggleTimerMode()">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="stats-container">
+      <div class="stat-box"><div>Level</div><div id="level" class="stat-value">1</div></div>
+      <div class="stat-box"><div>Time</div><div id="timer-text" class="stat-value">15s</div></div>
+      <div class="stat-box"><div>Score</div><div id="score" class="stat-value">0</div></div>
+    </div>
+
+    <div id="timer-bar-container"><div id="timer-fill"></div></div>
+
+    <div id="grid"></div>
+
+    <div id="message" style="margin-bottom: 15px; font-weight: bold;"></div>
+    <button class="btn" onclick="startGame()">Restart Game</button>
+  </div>
+
+  <script>
+    let level = 1, score = 0, timeLeft = 15, timerId = null;
+    let isTimerEnabled = true, gameOver = false, correctIndex = -1;
+
+    function toggleTimerMode() {
+      isTimerEnabled = document.getElementById('timerToggle').checked;
+      document.getElementById('timer-bar-container').style.opacity = isTimerEnabled ? "1" : "0";
+      document.getElementById('timer-text').innerText = isTimerEnabled ? Math.ceil(timeLeft) + "s" : "∞";
+      if (!isTimerEnabled) clearInterval(timerId);
+      else if (!gameOver) startTimer();
+    }
+
+    function generateColors(lvl) {
+      // Logic: As level increases, the 'diff' (color gap) gets smaller, making it harder
+      const diff = Math.max(50 - (lvl * 1.5), 5);
+      const r = Math.floor(Math.random() * 200 + 30);
+      const g = Math.floor(Math.random() * 200 + 30);
+      const b = Math.floor(Math.random() * 200 + 30);
+      
+      return {
+        normal: `rgb(${r}, ${g}, ${b})`,
+        odd: `rgb(${r + (Math.random() > 0.5 ? diff : -diff)}, ${g}, ${b})`
+      };
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById("grid");
+      const size = level < 5 ? 2 : level < 10 ? 3 : level < 15 ? 4 : 5;
+      grid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+      grid.innerHTML = "";
+      
+      const colors = generateColors(level);
+      const totalTiles = size * size;
+      correctIndex = Math.floor(Math.random() * totalTiles);
+
+      for (let i = 0; i < totalTiles; i++) {
+        const tile = document.createElement("div");
+        tile.classList.add("tile");
+        tile.style.backgroundColor = (i === correctIndex) ? colors.odd : colors.normal;
+        tile.onclick = () => {
+          if (gameOver) return;
+          if (i === correctIndex) {
+            level++; score += 10;
+            if(isTimerEnabled) timeLeft = Math.min(timeLeft + 2, 15);
+            updateStats();
+            renderGrid();
+          } else {
+            endGame("Wrong Tile!");
+          }
+        };
+        grid.appendChild(tile);
+      }
+    }
+
+    function startTimer() {
+      clearInterval(timerId);
+      if (!isTimerEnabled) return;
+      timerId = setInterval(() => {
+        timeLeft -= 0.1;
+        if (timeLeft <= 0) endGame("Time Up!");
+        updateTimerUI();
+      }, 100);
+    }
+
+    function updateTimerUI() {
+      document.getElementById("timer-fill").style.width = (timeLeft / 15 * 100) + "%";
+      document.getElementById("timer-text").innerText = Math.ceil(timeLeft) + "s";
+    }
+
+    function updateStats() {
+      document.getElementById("level").innerText = level;
+      document.getElementById("score").innerText = score;
+    }
+
+    function endGame(msg) {
+      gameOver = true;
+      clearInterval(timerId);
+      document.getElementById("message").innerText = msg + " Final Score: " + score;
+      document.getElementById("grid").style.opacity = "0.3";
+    }
+
+    function startGame() {
+      level = 1; score = 0; timeLeft = 15; gameOver = false;
+      clearInterval(timerId);
+      
+      document.getElementById("grid").style.opacity = "1";
+      document.getElementById("message").innerText = "";
+      updateStats();
+      renderGrid();
+      if (isTimerEnabled) startTimer();
+      else document.getElementById('timer-text').innerText = "∞";
+    }
+
+    startGame();
+  </script>
+</body>
+</html>
